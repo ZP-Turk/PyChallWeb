@@ -1,0 +1,421 @@
+/* ============================================================
+   Design system ported from the password manager's React Native
+   styles (see HomeScreen.js). Same tokens, same component shapes,
+   translated to web CSS. One accent color used at many opacities,
+   heavy monospace, all-caps, bracket-notation buttons, // eyebrow
+   tags. No falling-code cliche - the source doesn't have one.
+   ============================================================ */
+
+:root {
+  --color-bg: #000000;
+  --color-primary: #00ff41;
+
+  /* Same hex-alpha suffixes as the RN source (#00ff41XX), converted to rgba */
+  --color-primary-08: rgba(0, 255, 65, 0.031);  /* scan line */
+  --color-primary-0a: rgba(0, 255, 65, 0.039);  /* card/grid tint */
+  --color-primary-10: rgba(0, 255, 65, 0.063);  /* button tint */
+  --color-primary-33: rgba(0, 255, 65, 0.2);    /* borders, muted icons */
+  --color-primary-55: rgba(0, 255, 65, 0.333);  /* sub text */
+  --color-primary-66: rgba(0, 255, 65, 0.4);    /* eyebrow/empty-state text */
+  --color-primary-aa: rgba(0, 255, 65, 0.667);  /* glow border, max */
+
+  --color-error: #ff3b3b;
+  --color-error-33: rgba(255, 59, 59, 0.2);
+  --color-error-0a: rgba(255, 59, 59, 0.04);
+
+  --font-mono: 'Courier New', 'JetBrains Mono', ui-monospace, monospace;
+
+  --tracking-tight: -1px;
+  --tracking-wide: 2px;
+  --tracking-wider: 3px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  background: var(--color-bg);
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  margin: 0;
+  min-height: 100vh;
+}
+
+body {
+  position: relative;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--color-primary-33);
+  color: var(--color-primary);
+}
+
+a { color: var(--color-primary); }
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- Ambient background: faint horizontal grid + scanning line ---------- */
+/* Same effect as the RN version's 20 evenly-spaced hairlines + moving scan bar,
+   done here with CSS gradients/animation instead of 20 DOM nodes. */
+
+.grid-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--color-primary-0a) 0px,
+    var(--color-primary-0a) 1px,
+    transparent 1px,
+    transparent 5vh
+  );
+}
+
+.scan-line {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--color-primary-08);
+  pointer-events: none;
+  z-index: 0;
+  animation: scan 3s linear infinite;
+}
+
+@keyframes scan {
+  from { top: -2px; }
+  to   { top: 100vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-line { animation: none; display: none; }
+  .glow-border { animation: none !important; border-color: var(--color-primary-33) !important; }
+}
+
+/* ---------- Layout ---------- */
+
+.screen {
+  position: relative;
+  z-index: 1;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 60px 28px 40px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Typography / header block ---------- */
+
+.eyebrow {
+  font-size: 11px;
+  color: var(--color-primary-66);
+  letter-spacing: var(--tracking-wider);
+  margin: 0 0 8px;
+  text-transform: uppercase;
+}
+
+.display-title {
+  font-size: 42px;
+  font-weight: 900;
+  color: var(--color-primary);
+  letter-spacing: var(--tracking-tight);
+  margin: 0;
+  line-height: 1.05;
+}
+
+.divider {
+  height: 2px;
+  background: var(--color-primary);
+  margin-top: 12px;
+  width: 60px;
+  border: none;
+}
+
+.header { margin-bottom: 28px; }
+
+/* ---------- Buttons ---------- */
+
+.btn-terminal {
+  font-family: var(--font-mono);
+  border: 2px solid var(--color-primary);
+  background: var(--color-primary-10);
+  color: var(--color-primary);
+  padding: 14px;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s ease;
+}
+
+.btn-terminal:hover { background: var(--color-primary-33); }
+.btn-terminal:active { transform: translateY(1px); }
+.btn-terminal:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-terminal-ghost {
+  background: transparent;
+  border: 1px solid var(--color-primary-33);
+  color: var(--color-primary-66);
+}
+.btn-terminal-ghost:hover { border-color: var(--color-primary); color: var(--color-primary); background: transparent; }
+
+/* Bracket-notation label, matches "[ + ADD ACCOUNT ]" from the source */
+.btn-terminal::before { content: '[ '; }
+.btn-terminal::after { content: ' ]'; }
+
+/* ---------- Cards ---------- */
+
+.card-terminal {
+  border: 1px solid var(--color-primary-33);
+  background: var(--color-primary-0a);
+  padding: 18px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-empty {
+  border: 1px solid var(--color-primary-33);
+  border-radius: 2px;
+  padding: 40px;
+  text-align: center;
+  background: var(--color-primary-0a);
+  margin-top: 16px;
+  animation: glow 3s ease-in-out infinite;
+}
+
+.glow-border { animation: glow 3s ease-in-out infinite; }
+
+@keyframes glow {
+  0%, 100% { border-color: var(--color-primary-33); }
+  50%      { border-color: var(--color-primary-aa); }
+}
+
+/* ---------- Form fields ---------- */
+
+.field { margin-bottom: 18px; }
+
+.field-label {
+  display: block;
+  font-size: 10px;
+  color: var(--color-primary-66);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.field-input {
+  width: 100%;
+  font-family: var(--font-mono);
+  background: var(--color-primary-0a);
+  border: 1px solid var(--color-primary-33);
+  color: var(--color-primary);
+  padding: 12px 14px;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.field-input:focus {
+  border-color: var(--color-primary);
+  outline: none;
+  background: var(--color-primary-10);
+}
+
+.field-textarea {
+  min-height: 180px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.field-hint {
+  font-size: 9px;
+  color: var(--color-primary-33);
+  letter-spacing: 1px;
+  margin-top: 6px;
+}
+
+.field-error {
+  font-size: 10px;
+  color: var(--color-error);
+  letter-spacing: 1px;
+  margin-top: 6px;
+}
+
+/* ---------- Footer ---------- */
+
+.footer-terminal {
+  padding-top: 20px;
+  text-align: center;
+  font-size: 9px;
+  color: var(--color-primary-33);
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  margin-top: auto;
+}
+
+/* ---------- Small utility text ---------- */
+
+.text-muted { color: var(--color-primary-55); font-size: 12px; letter-spacing: 1px; }
+.text-link {
+  background: none; border: none; padding: 0;
+  color: var(--color-primary-66); font-family: var(--font-mono);
+  font-size: 11px; letter-spacing: 1px; text-decoration: underline;
+  cursor: pointer;
+}
+.text-link:hover { color: var(--color-primary); }
+
+/* ---------- Nav bar (self-injected by shared/nav.js) ---------- */
+
+.nav-terminal {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--color-primary-33);
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(2px);
+}
+
+.nav-brand {
+  font-weight: 900;
+  letter-spacing: var(--tracking-wide);
+  font-size: 13px;
+  color: var(--color-primary);
+}
+
+.nav-link {
+  font-family: var(--font-mono);
+  background: none;
+  border: none;
+  color: var(--color-primary-66);
+  text-decoration: none;
+  font-size: 11px;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+}
+
+.nav-link:hover, .nav-link.active { color: var(--color-primary); }
+
+/* ---------- Wider layout for pages with more content (editor, tables) ---------- */
+
+.screen-wide {
+  position: relative;
+  z-index: 1;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 28px 40px;
+}
+
+/* ---------- Badges / tags ---------- */
+
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border: 1px solid var(--color-primary-33);
+  font-size: 10px;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-primary-66);
+}
+
+/* ---------- Code display (function signature, not the live editor) ---------- */
+
+.code-block {
+  font-family: var(--font-mono);
+  background: var(--color-primary-0a);
+  border: 1px solid var(--color-primary-33);
+  padding: 12px 14px;
+  font-size: 13px;
+  overflow-x: auto;
+  white-space: pre;
+  margin: 12px 0;
+}
+
+/* ---------- Editor + submit results ---------- */
+
+.editor-container {
+  border: 1px solid var(--color-primary-33);
+  height: 400px;
+  margin: 16px 0;
+}
+
+.result-banner {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-10);
+  color: var(--color-primary);
+  padding: 16px;
+  text-align: center;
+  font-weight: 900;
+  letter-spacing: var(--tracking-wide);
+  margin-bottom: 16px;
+  text-transform: uppercase;
+}
+
+.result-banner.fail {
+  border-color: var(--color-error);
+  background: var(--color-error-0a);
+  color: var(--color-error);
+}
+
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border: 1px solid var(--color-primary-33);
+  margin-bottom: 6px;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.result-row.fail { border-color: var(--color-error-33); color: var(--color-error); }
+
+/* ---------- Leaderboard rows ---------- */
+
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--color-primary-33);
+  background: var(--color-primary-0a);
+  margin-bottom: 8px;
+}
+
+.rank-row:first-child { border-color: var(--color-primary); background: var(--color-primary-10); }
+
+.rank-number {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--color-primary);
+  width: 36px;
+  flex-shrink: 0;
+}
+
+.rank-email {
+  flex: 1;
+  font-size: 13px;
+  letter-spacing: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-time {
+  font-size: 12px;
+  color: var(--color-primary-66);
+  letter-spacing: 1px;
+}

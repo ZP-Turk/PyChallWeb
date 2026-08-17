@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Review // Python Challenge Admin</title>
+<link rel="stylesheet" href="shared/styles.css">
+<script src="shared/config.js"></script>
+</head>
+<body>
+<script src="shared/matrix-rain.js"></script>
+<script src="shared/auth.js"></script>
+
+<div class="grid-overlay"></div>
+<div class="scan-line"></div>
+
+<div class="screen-wide">
+
+  <div class="nav-terminal" style="position:static; margin-bottom:20px;">
+    <span class="nav-brand">◈ ADMIN REVIEW</span>
+    <button class="nav-link" onclick="AdminAuth.logout()">LOGOUT</button>
+  </div>
+
+  <div class="header">
+    <p class="eyebrow">// PENDING REVIEW</p>
+    <h1 class="display-title">APPROVE TODAY'S CHALLENGE</h1>
+    <hr class="divider">
+  </div>
+
+  <div id="loading-state" class="text-muted">CHECKING FOR PENDING CHALLENGE...</div>
+
+  <div id="empty-state" class="card-empty" style="display:none;">
+    <p style="font-size:32px; margin:0 0 12px;">▣</p>
+    <p style="letter-spacing:3px; color:var(--color-primary-66); font-size:13px;">NOTHING PENDING REVIEW</p>
+    <p style="letter-spacing:2px; color:var(--color-primary-33); font-size:10px;">CHECK BACK AFTER TOMORROW'S 8AM GENERATION</p>
+  </div>
+
+  <div id="review-form" style="display:none;">
+    <p class="text-muted" id="release-date-label" style="margin-bottom:20px;"></p>
+
+    <div class="field">
+      <label class="field-label">Title</label>
+      <input class="field-input" id="f-title">
+    </div>
+
+    <div class="field">
+      <label class="field-label">Difficulty</label>
+      <select class="field-input" id="f-difficulty">
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field-label">Description</label>
+      <textarea class="field-input field-textarea" id="f-description" style="min-height:100px;"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label">Function signature</label>
+      <input class="field-input" id="f-signature" style="font-family:var(--font-mono);">
+    </div>
+
+    <div class="field">
+      <label class="field-label">Test cases (JSON)</label>
+      <textarea class="field-input field-textarea" id="f-test-cases"></textarea>
+      <p class="field-hint">EACH ENTRY NEEDS "input" (LIST OF ARGS) AND "expected"</p>
+    </div>
+
+    <p class="field-error" id="form-error" style="display:none;"></p>
+    <p class="result-banner" id="form-success" style="display:none;"></p>
+
+    <div style="display:flex; gap:10px; margin-top:20px;">
+      <button class="btn-terminal" id="btn-approve" onclick="approve()">APPROVE</button>
+      <button class="btn-terminal btn-terminal-ghost" id="btn-save" onclick="saveEdits()">SAVE EDITS</button>
+      <button class="btn-terminal btn-terminal-ghost" id="btn-reject" onclick="reject()" style="border-color:var(--color-error); color:var(--color-error);">REJECT</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let pending = null;
+
+async function loadPending() {
+  const result = await AdminAuth.apiGet(window.CONFIG.admin.apiEndpoint, '/pending');
+  document.getElementById('loading-state').style.display = 'none';
+
+  if (!result || !result.ok) {
+    document.getElementById('empty-state').style.display = 'block';
+    return;
+  }
+
+  pending = result.body.pending;
+  if (!pending) {
+    document.getElementById('empty-state').style.display = 'block';
+    return;
+  }
+
+  document.getElementById('release-date-label').textContent =
+    `RELEASE DATE: ${pending.release_date}  //  DAY ${pending.day_number} OF ${pending.total_days}`;
+  document.getElementById('f-title').value = pending.title;
+  document.getElementById('f-difficulty').value = pending.difficulty;
+  document.getElementById('f-description').value = pending.description;
+  document.getElementById('f-signature').value = pending.function_signature;
+  document.getElementById('f-test-cases').value = JSON.stringify(pending.test_cases, null, 2);
+
+  document.getElementById('review-form').style.display = 'block';
+}
+
+function showFormError(msg) {
+  const el = document.getElementById('form-error');
+  el.textContent = msg;
+  el.style.display = 'block';
+  document.getElementById('form-success').style.display = 'none';
+}
+
+function showFormSuccess(msg) {
+  const el = document.getElementById('form-success');
+  el.textContent = msg;
+  el.style.display = 'block';
+  document.getElementById('form-error').style.display = 'none';
+}
+
+async function approve() {
+  if (!confirm('Approve this challenge? It will go live at midnight.')) return;
+
+  const result = await AdminAuth.apiPatch(
+    window.CONFIG.admin.apiEndpoint,
+    `/challenges/${pending.release_date}`,
+    { action: 'approve' }
+  );
+
+  if (!result || !result.ok) {
+    showFormError((result && result.body && result.body.error) || 'Approve failed');
+    return;
+  }
+  showFormSuccess('APPROVED - WILL GO LIVE AT MIDNIGHT');
+}
+
+async function saveEdits() {
+  let testCases;
+  try {
+    testCases = JSON.parse(document.getElementById('f-test-cases').value);
+  } catch (e) {
+    showFormError('Test cases field is not valid JSON: ' + e.message);
+    return;
+  }
+
+  const result = await AdminAuth.apiPatch(
+    window.CONFIG.admin.apiEndpoint,
+    `/challenges/${pending.release_date}`,
+    {
+      action: 'edit',
+      title: document.getElementById('f-title').value,
+      difficulty: document.getElementById('f-difficulty').value,
+      description: document.getElementById('f-description').value,
+      function_signature: document.getElementById('f-signature').value,
+      test_cases: testCases,
+    }
+  );
+
+  if (!result || !result.ok) {
+    showFormError((result && result.body && result.body.error) || 'Save failed');
+    return;
+  }
+  showFormSuccess('EDITS SAVED - STILL PENDING, APPROVE WHEN READY');
+}
+
+async function reject() {
+  if (!confirm('Reject this challenge? The publisher will fall back to reusing a previous day\'s challenge tonight.')) return;
+
+  const result = await AdminAuth.apiPatch(
+    window.CONFIG.admin.apiEndpoint,
+    `/challenges/${pending.release_date}`,
+    { action: 'reject' }
+  );
+
+  if (!result || !result.ok) {
+    showFormError((result && result.body && result.body.error) || 'Reject failed');
+    return;
+  }
+
+  document.getElementById('review-form').style.display = 'none';
+  document.getElementById('empty-state').style.display = 'block';
+}
+
+loadPending();
+</script>
+
+</body>
+</html>

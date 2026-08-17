@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Access // Python Challenge</title>
+<link rel="stylesheet" href="shared/styles.css">
+<script src="https://unpkg.com/amazon-cognito-identity-js@6.3.12/dist/amazon-cognito-identity.min.js"></script>
+<script src="shared/config.js"></script>
+</head>
+<body>
+<script src="shared/matrix-rain.js"></script>
+
+<div class="grid-overlay"></div>
+<div class="scan-line"></div>
+
+<div class="screen">
+
+  <div class="header">
+    <p class="eyebrow">// AUTH</p>
+    <h1 class="display-title">ACCESS</h1>
+    <hr class="divider">
+  </div>
+
+  <div style="display:flex; gap:10px; margin-bottom:24px;">
+    <button class="btn-terminal-ghost btn-terminal" id="tab-login" style="flex:1;" onclick="showStep('login')">LOG IN</button>
+    <button class="btn-terminal-ghost btn-terminal" id="tab-signup" style="flex:1;" onclick="showStep('signup')">SIGN UP</button>
+  </div>
+
+  <!-- LOG IN -->
+  <form id="step-login" onsubmit="return handleLogin(event)">
+    <div class="field">
+      <label class="field-label">Email</label>
+      <input class="field-input" type="email" id="login-email" required autocomplete="email">
+    </div>
+    <div class="field">
+      <label class="field-label">Password</label>
+      <input class="field-input" type="password" id="login-password" required autocomplete="current-password">
+    </div>
+    <p class="field-error" id="login-error" style="display:none;"></p>
+    <button class="btn-terminal" type="submit" id="login-submit">ENTER</button>
+  </form>
+
+  <!-- SIGN UP -->
+  <form id="step-signup" style="display:none;" onsubmit="return handleSignup(event)">
+    <div class="field">
+      <label class="field-label">Email</label>
+      <input class="field-input" type="email" id="signup-email" required autocomplete="email">
+    </div>
+    <div class="field">
+      <label class="field-label">Password</label>
+      <input class="field-input" type="password" id="signup-password" required autocomplete="new-password">
+      <p class="field-hint">8+ CHARS, UPPER + LOWER + NUMBER</p>
+    </div>
+    <p class="field-error" id="signup-error" style="display:none;"></p>
+    <button class="btn-terminal" type="submit" id="signup-submit">CREATE ACCOUNT</button>
+  </form>
+
+  <!-- CONFIRM CODE -->
+  <form id="step-confirm" style="display:none;" onsubmit="return handleConfirm(event)">
+    <p class="text-muted" style="margin-bottom:18px;">A CODE WAS SENT TO YOUR EMAIL. ENTER IT BELOW TO CONFIRM YOUR ACCOUNT.</p>
+    <div class="field">
+      <label class="field-label">Confirmation code</label>
+      <input class="field-input" type="text" id="confirm-code" required inputmode="numeric" autocomplete="one-time-code">
+    </div>
+    <p class="field-error" id="confirm-error" style="display:none;"></p>
+    <button class="btn-terminal" type="submit" id="confirm-submit">CONFIRM</button>
+  </form>
+
+  <div style="margin-top:20px; text-align:center;">
+    <a class="text-link" href="admin-login.html">ADMIN ACCESS</a>
+  </div>
+
+  <div class="footer-terminal">CHALLENGE ARENA ◈ SELF-SIGNUP ENABLED</div>
+
+</div>
+
+<script>
+const poolData = {
+  UserPoolId: window.CONFIG.student.userPoolId,
+  ClientId: window.CONFIG.student.clientId,
+};
+const userPool = new AmazonCognitoIdentity.CognitoUserPool(poolData);
+
+let pendingEmail = null; // set after signup, used by the confirm step
+
+function showStep(step) {
+  document.getElementById('step-login').style.display = step === 'login' ? 'block' : 'none';
+  document.getElementById('step-signup').style.display = step === 'signup' ? 'block' : 'none';
+  document.getElementById('step-confirm').style.display = step === 'confirm' ? 'block' : 'none';
+  document.getElementById('tab-login').style.borderColor = step === 'login' ? 'var(--color-primary)' : 'var(--color-primary-33)';
+  document.getElementById('tab-signup').style.borderColor = step === 'signup' ? 'var(--color-primary)' : 'var(--color-primary-33)';
+}
+
+function showError(fieldId, message) {
+  const el = document.getElementById(fieldId);
+  el.textContent = message;
+  el.style.display = 'block';
+}
+function clearError(fieldId) {
+  document.getElementById(fieldId).style.display = 'none';
+}
+
+function setLoading(buttonId, loading, idleText) {
+  const btn = document.getElementById(buttonId);
+  btn.disabled = loading;
+  btn.textContent = loading ? 'WORKING...' : idleText;
+}
+
+function handleSignup(event) {
+  event.preventDefault();
+  clearError('signup-error');
+
+  const email = document.getElementById('signup-email').value.trim();
+  const password = document.getElementById('signup-password').value;
+
+  setLoading('signup-submit', true, 'CREATE ACCOUNT');
+
+  const attributeList = [
+    new AmazonCognitoIdentity.CognitoUserAttribute({ Name: 'email', Value: email }),
+  ];
+
+  userPool.signUp(email, password, attributeList, null, (err, result) => {
+    setLoading('signup-submit', false, 'CREATE ACCOUNT');
+    if (err) {
+      showError('signup-error', err.message || 'SIGNUP FAILED');
+      return;
+    }
+    pendingEmail = email;
+    showStep('confirm');
+  });
+
+  return false;
+}
+
+function handleConfirm(event) {
+  event.preventDefault();
+  clearError('confirm-error');
+
+  const code = document.getElementById('confirm-code').value.trim();
+  const cognitoUser = new AmazonCognitoIdentity.CognitoUser({ Username: pendingEmail, Pool: userPool });
+
+  setLoading('confirm-submit', true, 'CONFIRM');
+
+  cognitoUser.confirmRegistration(code, true, (err, result) => {
+    setLoading('confirm-submit', false, 'CONFIRM');
+    if (err) {
+      showError('confirm-error', err.message || 'CONFIRMATION FAILED');
+      return;
+    }
+    showStep('login');
+    document.getElementById('login-email').value = pendingEmail;
+  });
+
+  return false;
+}
+
+function handleLogin(event) {
+  event.preventDefault();
+  clearError('login-error');
+
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+
+  const authDetails = new AmazonCognitoIdentity.AuthenticationDetails({ Username: email, Password: password });
+  const cognitoUser = new AmazonCognitoIdentity.CognitoUser({ Username: email, Pool: userPool });
+
+  setLoading('login-submit', true, 'ENTER');
+
+  cognitoUser.authenticateUser(authDetails, {
+    onSuccess: (result) => {
+      setLoading('login-submit', false, 'ENTER');
+      // NOTE: sessionStorage works correctly once this is deployed to
+      // S3/CloudFront. If you're previewing this file inside a chat
+      // artifact panel instead of a real browser tab, sessionStorage is
+      // blocked there and login will appear to succeed but not persist -
+      // that's a preview-sandbox limitation, not a bug in this page.
+      sessionStorage.setItem('idToken', result.getIdToken().getJwtToken());
+      window.location.href = 'challenge.html';
+    },
+    onFailure: (err) => {
+      setLoading('login-submit', false, 'ENTER');
+      showError('login-error', err.message || 'LOGIN FAILED');
+    },
+  });
+
+  return false;
+}
+
+showStep('login');
+</script>
+
+</body>
+</html>
