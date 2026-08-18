@@ -18,7 +18,7 @@ resource "aws_iam_role_policy_attachment" "executor_vpc" {
 
 data "archive_file" "executor" {
   type        = "zip"
-  source_dir  = "${path.module}/../lambdas/grader/executor"
+  source_dir  = "${path.module}/../Lambdas/Grader/Executor"
   output_path = "${path.module}/build/executor.zip"
 }
 

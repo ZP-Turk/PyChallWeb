@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Challenge // Python Challenge</title>
+<link rel="stylesheet" href="shared/styles.css">
+<script src="shared/config.js"></script>
+</head>
+<body>
+<script src="shared/matrix-rain.js"></script>
+<script src="shared/auth.js"></script>
+<script src="shared/nav.js"></script>
+
+<div class="grid-overlay"></div>
+<div class="scan-line"></div>
+
+<div class="screen-wide" id="app">
+
+<div class="header" style="margin-top:20px;">
+<p class="eyebrow" id="day-label">// LOADING</p>
+<h1 class="display-title" id="challenge-title">...</h1>
+<hr class="divider">
+</div>
+
+<div id="loading-state" class="text-muted">FETCHING TODAY'S CHALLENGE...</div>
+
+<div id="no-challenge-state" class="card-empty" style="display:none;">
+<p style="font-size:32px; margin:0 0 12px;">▣</p>
+<p style="letter-spacing:3px; color:var(--color-primary-66); font-size:13px;">NO LIVE CHALLENGE TODAY</p>
+<p style="letter-spacing:2px; color:var(--color-primary-33); font-size:10px;">CHECK BACK AFTER TODAY'S RELEASE</p>
+</div>
+
+<div id="challenge-content" style="display:none;">
+<span class="badge" id="difficulty-badge"></span>
+
+<p style="line-height:1.6; font-size:14px; letter-spacing:0.5px; color:var(--color-primary); margin:16px 0;" id="description"></p>
+
+<p class="field-label">Function signature</p>
+<div class="code-block" id="function-signature"></div>
+
+<p class="field-label" style="margin-top:20px;">Example test cases</p>
+<div id="examples"></div>
+
+<p class="field-label" style="margin-top:24px;">Your solution</p>
+<div class="editor-container" id="editor"></div>
+
+<button class="btn-terminal" id="submit-btn" onclick="submitCode()">RUN &amp; SUBMIT</button>
+
+<div id="results" style="margin-top:20px;"></div>
+</div>
+
+</div>
+
+<!-- Monaco editor -->
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+<script>
+let editor = null;
+let currentChallenge = null;
+
+require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs' } });
+require(['vs/editor/editor.main'], function () {
+monaco.editor.defineTheme('terminal-green', {
+base: 'vs-dark',
+inherit: true,
+rules: [{ token: '', foreground: '00ff41' }],
+colors: {
+'editor.background': '#000000',
+'editor.foreground': '#00ff41',
+'editorCursor.foreground': '#00ff41',
+'editor.lineHighlightBackground': '#00ff410a',
+'editorLineNumber.foreground': '#00ff4155',
+},
+});
+
+editor = monaco.editor.create(document.getElementById('editor'), {
+value: '# write your solution here\n',
+language: 'python',
+theme: 'terminal-green',
+fontFamily: "'Courier New', monospace",
+fontSize: 13,
+minimap: { enabled: false },
+automaticLayout: true,
+});
+
+loadChallenge();
+});
+
+async function loadChallenge() {
+const result = await Auth.apiGet(window.CONFIG.student.apiEndpoint, '/challenge');
+document.getElementById('loading-state').style.display = 'none';
+
+if (!result || !result.ok) {
+document.getElementById('no-challenge-state').style.display = 'block';
+return;
+}
+
+currentChallenge = result.body;
+document.getElementById('day-label').textContent =
+`// DAY ${currentChallenge.day_number} OF ${currentChallenge.total_days}`;
+document.getElementById('challenge-title').textContent = currentChallenge.title.toUpperCase();
+document.getElementById('difficulty-badge').textContent = currentChallenge.difficulty.toUpperCase();
+document.getElementById('description').textContent = currentChallenge.description;
+document.getElementById('function-signature').textContent = currentChallenge.function_signature;
+
+editor.setValue(currentChallenge.function_signature + '\n # write your solution here\n');
+
+const examplesEl = document.getElementById('examples');
+examplesEl.innerHTML = '';
+currentChallenge.example_test_cases.forEach((tc, i) => {
+const row = document.createElement('div');
+row.className = 'code-block';
+row.style.marginBottom = '6px';
+row.textContent = `Input: ${JSON.stringify(tc.input)} -> Expected: ${JSON.stringify(tc.expected)}`;
+examplesEl.appendChild(row);
+});
+
+document.getElementById('challenge-content').style.display = 'block';
+}
+
+async function submitCode() {
+const btn = document.getElementById('submit-btn');
+const resultsEl = document.getElementById('results');
+btn.disabled = true;
+btn.textContent = 'RUNNING...';
+resultsEl.innerHTML = '';
+
+const code = editor.getValue();
+const result = await Auth.apiPost(window.CONFIG.student.apiEndpoint, '/submit', { code });
+
+btn.disabled = false;
+btn.textContent = 'RUN & SUBMIT';
+
+if (!result) return; // requireToken already redirected to login
+
+if (result.status === 422) {
+resultsEl.innerHTML = `<div class="result-banner fail">REJECTED: ${result.body.reason}</div>`;
+return;
+}
+
+if (!result.ok) {
+resultsEl.innerHTML = `<div class="result-banner fail">ERROR: ${result.body.error || 'submission failed'}</div>`;
+return;
+}
+
+const { all_passed, passed_count, total_count, results } = result.body;
+
+const banner = document.createElement('div');
+banner.className = 'result-banner' + (all_passed ? '' : ' fail');
+banner.textContent = all_passed
+? `ALL ${total_count} TESTS PASSED`
+: `${passed_count} / ${total_count} TESTS PASSED`;
+resultsEl.appendChild(banner);
+
+results.forEach((r, i) => {
+const row = document.createElement('div');
+row.className = 'result-row' + (r.passed ? '' : ' fail');
+const status = r.passed ? 'PASS' : (r.error === 'timeout' ? 'TIMEOUT' : 'FAIL');
+row.innerHTML = `<span>TEST ${i + 1}: ${status}</span><span>${(r.elapsed_seconds * 1000).toFixed(2)}ms</span>`;
+resultsEl.appendChild(row);
+});
+}
+</script>
+
+</body>
+</html>
