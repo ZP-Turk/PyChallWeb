@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leaderboard // Python Challenge</title>
+<link rel="stylesheet" href="shared/styles.css">
+<script src="shared/config.js"></script>
+</head>
+<body>
+<script src="shared/matrix-rain.js"></script>
+<script src="shared/auth.js"></script>
+<script src="shared/nav.js"></script>
+
+<div class="grid-overlay"></div>
+<div class="scan-line"></div>
+
+<div class="screen-wide">
+
+<div class="header" style="margin-top:20px;">
+<p class="eyebrow">// TODAY'S FASTEST</p>
+<h1 class="display-title">LEADERBOARD</h1>
+<hr class="divider">
+</div>
+
+<div id="loading-state" class="text-muted">LOADING RANKINGS...</div>
+
+<div id="empty-state" class="card-empty" style="display:none;">
+<p style="font-size:32px; margin:0 0 12px;">▣</p>
+<p style="letter-spacing:3px; color:var(--color-primary-66); font-size:13px;">NO PASSING SUBMISSIONS YET</p>
+<p style="letter-spacing:2px; color:var(--color-primary-33); font-size:10px;">BE THE FIRST TO SOLVE TODAY'S CHALLENGE</p>
+</div>
+
+<div id="rankings"></div>
+
+<div class="footer-terminal">RANKED BY FASTEST PASSING RUNTIME</div>
+
+</div>
+
+<script>
+async function loadLeaderboard() {
+const result = await Auth.apiGet(window.CONFIG.student.apiEndpoint, '/leaderboard');
+document.getElementById('loading-state').style.display = 'none';
+
+if (!result || !result.ok) {
+document.getElementById('empty-state').style.display = 'block';
+return;
+}
+
+const entries = result.body.leaderboard;
+if (!entries.length) {
+document.getElementById('empty-state').style.display = 'block';
+return;
+}
+
+const container = document.getElementById('rankings');
+entries.forEach((entry, i) => {
+const row = document.createElement('div');
+row.className = 'rank-row';
+row.innerHTML = `
+<span class="rank-number">${i + 1}</span>
+<span class="rank-email">${entry.student_email || 'UNKNOWN'}</span>
+<span class="rank-time">${(entry.best_runtime_seconds * 1000).toFixed(2)}ms</span>
+`;
+container.appendChild(row);
+});
+}
+
+loadLeaderboard();
+</script>
+
+</body>
+</html>
