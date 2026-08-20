@@ -28,6 +28,7 @@ resource "aws_cognito_user_pool_client" "review_client" {
   user_pool_id = aws_cognito_user_pool.admin.id
 
   explicit_auth_flows = [
+    "ALLOW_USER_SRP_AUTH",
     "ALLOW_USER_PASSWORD_AUTH",
     "ALLOW_REFRESH_TOKEN_AUTH",
   ]

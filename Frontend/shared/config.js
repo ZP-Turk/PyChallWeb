@@ -2,17 +2,17 @@
 // One shared source of truth - every page pulls from here instead of
 // hardcoding values in multiple places.
 window.CONFIG = {
-  region: "us-east-1", // matches var.aws_region in terraform/variables.tf
+  region: "us-east-1", 
 
   student: {
-    userPoolId: "PASTE terraform output student_user_pool_id",
-    clientId: "PASTE terraform output student_client_id",
-    apiEndpoint: "PASTE terraform output submissions_api_endpoint", // no trailing slash
+    userPoolId: "us-east-1_sXTkudaeR",
+    clientId: "4kn99rnlsukrc0cr3cohla7g3",
+    apiEndpoint: "https://ofmhg90bd3.execute-api.us-east-1.amazonaws.com", // no trailing slash
   },
 
   admin: {
-    userPoolId: "PASTE terraform output cognito_user_pool_id",
-    clientId: "PASTE terraform output cognito_client_id",
-    apiEndpoint: "PASTE terraform output review_api_endpoint", // no trailing slash
+    userPoolId: "us-east-1_NOB9FExQM",
+    clientId: "2kcjdgt9utgm2aeki2ng0m7foj",
+    apiEndpoint: "https://65pak75lf5.execute-api.us-east-1.amazonaws.com", // no trailing slash
   },
 };

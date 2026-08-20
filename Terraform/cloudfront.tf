@@ -65,7 +65,7 @@ data "aws_iam_policy_document" "frontend_bucket_policy" {
 
         condition {
             test        = "StringEquals"
-            variable    = "AWS: SourceArn"
+            variable    = "AWS:SourceArn"
             values      = [aws_cloudfront_distribution.frontend.arn]
         }
     }

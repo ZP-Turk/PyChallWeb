@@ -40,3 +40,9 @@ output "frontend_bucket_name" {
   description = "The S3 bucket where you should upload your Frontend/ files"
   value       = aws_s3_bucket.frontend.id
 }
+
+output "frontend_url" {
+  description = "The URL of the CloudFront distribution"
+  value       = "https://${aws_cloudfront_distribution.frontend.domain_name}"
+}
+
