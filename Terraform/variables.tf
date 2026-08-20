@@ -22,10 +22,10 @@ variable "course_length_days" {
   default     = 21
 }
 
-variable "anthropic_key_param_name" {
-  description = "SSM parameter name (SecureString) holding the Anthropic API key. You create this value manually, outside Terraform, so the key never ends up in state or a .tf file."
+variable "bedrock_model_id" {
+  description = "Bedrock model ID for the generator's daily challenge calls. Requires model access enabled for this model in the Bedrock console before first apply."
   type        = string
-  default     = "/python-challenge-site/anthropic-api-key"
+  default     = "anthropic.claude-haiku-4-5-20251001-v1:0"
 }
 
 variable "alert_email" {

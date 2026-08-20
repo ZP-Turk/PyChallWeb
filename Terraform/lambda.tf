@@ -4,19 +4,19 @@
 
 data "archive_file" "generator" {
   type        = "zip"
-  source_dir  = "${path.module}/../Lambdas/Generator"
+  source_dir  = "${path.module}/../lambdas/generator"
   output_path = "${path.module}/build/generator.zip"
 }
 
 data "archive_file" "review" {
   type        = "zip"
-  source_dir  = "${path.module}/../Lambdas/Review"
+  source_dir  = "${path.module}/../lambdas/review"
   output_path = "${path.module}/build/review.zip"
 }
 
 data "archive_file" "publisher" {
   type        = "zip"
-  source_dir  = "${path.module}/../Lambdas/Publisher"
+  source_dir  = "${path.module}/../lambdas/publisher"
   output_path = "${path.module}/build/publisher.zip"
 }
 
@@ -34,7 +34,7 @@ resource "aws_lambda_function" "generator" {
     variables = merge(
       {
         CHALLENGES_TABLE    = aws_dynamodb_table.challenges.name
-        ANTHROPIC_KEY_PARAM = var.anthropic_key_param_name
+        BEDROCK_MODEL_ID    = var.bedrock_model_id
         COURSE_START_DATE   = var.course_start_date
         COURSE_LENGTH_DAYS  = tostring(var.course_length_days)
       },
