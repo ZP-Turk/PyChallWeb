@@ -4,26 +4,31 @@ Trigger: EventBridge Scheduler, once daily (e.g. 8:00 AM ET)
 Job: ask Claude for a coding challenge, validate it, store it as pending_review
       for tomorrow's release_date.
 
+Calls Claude through Amazon Bedrock rather than Anthropic's API directly -
+authenticates via IAM (the execution role's bedrock:InvokeModel permission),
+not an API key. No secret to store, rotate, or leak. Billed as AWS usage, so
+AWS credits (including the Free Plan credits) apply directly to these calls -
+calling Anthropic's API directly would instead require a separately funded
+Anthropic Console account that AWS credits can't touch.
+
 Env vars required:
-  CHALLENGES_TABLE    - DynamoDB table name
-  ANTHROPIC_KEY_PARAM - SSM parameter name holding the Anthropic API key (SecureString)
-  COURSE_START_DATE   - ISO date (YYYY-MM-DD) the challenge series begins, e.g. "2026-08-24"
-  ALERT_TOPIC_ARN     - (optional) SNS topic for status alerts
-  MODEL               - (optional) defaults to Haiku for cost
-  COURSE_LENGTH_DAYS  - (optional) defaults to 21
+  CHALLENGES_TABLE   - DynamoDB table name
+  COURSE_START_DATE  - ISO date (YYYY-MM-DD) the challenge series begins, e.g. "2026-08-24"
+  ALERT_TOPIC_ARN    - (optional) SNS topic for status alerts
+  BEDROCK_MODEL_ID   - (optional) defaults to Haiku for cost
+  COURSE_LENGTH_DAYS - (optional) defaults to 21
 """
 
 import json
 import os
-import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 
 import boto3
 from boto3.dynamodb.conditions import Key
 
 TABLE_NAME = os.environ["CHALLENGES_TABLE"]
-KEY_PARAM = os.environ["ANTHROPIC_KEY_PARAM"]
-MODEL = os.environ.get("MODEL", "claude-haiku-4-5-20251001")
+BEDROCK_MODEL_ID = os.environ.get("BEDROCK_MODEL_ID", "anthropic.claude-haiku-4-5-20251001-v1:0")
 ALERT_TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN")
 COURSE_START_DATE = date.fromisoformat(os.environ["COURSE_START_DATE"])
 COURSE_LENGTH_DAYS = int(os.environ.get("COURSE_LENGTH_DAYS", "21"))
@@ -62,11 +67,8 @@ DIFFICULTY_TIERS = [
 
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(TABLE_NAME)
-ssm = boto3.client("ssm")
+bedrock = boto3.client("bedrock-runtime")
 sns = boto3.client("sns") if ALERT_TOPIC_ARN else None
-
-# Cached across warm invocations so we don't call SSM every time
-_api_key_cache = None
 
 SYSTEM_PROMPT = (
     "You are generating a daily Python coding challenge for a class of career-transitioner "
@@ -78,14 +80,6 @@ SYSTEM_PROMPT = (
     "difficulty (one of 'easy', 'medium', 'hard'). Include at least 5 test cases covering normal "
     "cases and edge cases. Do not include a solution."
 )
-
-
-def _get_api_key():
-    global _api_key_cache
-    if _api_key_cache is None:
-        resp = ssm.get_parameter(Name=KEY_PARAM, WithDecryption=True)
-        _api_key_cache = resp["Parameter"]["Value"]
-    return _api_key_cache
 
 
 def _tier_for_release_date(release_date_str):
@@ -140,31 +134,29 @@ def _build_user_prompt(tier_info, avoid_titles):
 
 
 def _call_claude(prompt):
+    # NOTE: Bedrock uses 'bedrock-2023-05-31' here, not the '2023-06-01' that
+    # Anthropic's direct API uses - easy to get wrong, and the request just
+    # fails validation silently-ish (a clear error, but not an obvious one)
+    # if this string doesn't match what Bedrock expects.
     body = json.dumps(
         {
-            "model": MODEL,
+            "anthropic_version": "bedrock-2023-05-31",
             "max_tokens": 1500,
             "system": SYSTEM_PROMPT,
             "messages": [{"role": "user", "content": prompt}],
         }
-    ).encode("utf-8")
-
-    req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
-        data=body,
-        method="POST",
-        headers={
-            "content-type": "application/json",
-            "x-api-key": _get_api_key(),
-            "anthropic-version": "2023-06-01",
-        },
     )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        payload = json.loads(resp.read())
+
+    response = bedrock.invoke_model(
+        modelId=BEDROCK_MODEL_ID,
+        body=body,
+        contentType="application/json",
+    )
+    payload = json.loads(response["body"].read())
 
     text_blocks = [b["text"] for b in payload.get("content", []) if b.get("type") == "text"]
     if not text_blocks:
-        raise ValueError(f"No text content in Claude response: {payload}")
+        raise ValueError(f"No text content in Bedrock response: {payload}")
     return "".join(text_blocks)
 
 
@@ -209,6 +201,21 @@ def _alert(message):
         sns.publish(TopicArn=ALERT_TOPIC_ARN, Subject="Daily challenge bot", Message=message)
 
 
+def _floats_to_decimal(obj):
+    """boto3's DynamoDB resource rejects native Python floats outright - it
+    requires Decimal for any non-integer number. Claude's JSON response will
+    produce plain floats for any test case with a decimal value, so this has
+    to run before every put_item or it'll throw on the first challenge that
+    happens to involve non-integer numbers."""
+    if isinstance(obj, float):
+        return Decimal(str(obj))
+    if isinstance(obj, list):
+        return [_floats_to_decimal(v) for v in obj]
+    if isinstance(obj, dict):
+        return {k: _floats_to_decimal(v) for k, v in obj.items()}
+    return obj
+
+
 def handler(event, context):
     release_date = event.get("release_date") or (
         datetime.now(timezone.utc).date() + timedelta(days=1)
@@ -222,6 +229,8 @@ def handler(event, context):
     except Exception as exc:
         _alert(f"Challenge generation FAILED for {release_date}: {exc}")
         raise
+
+    challenge = _floats_to_decimal(challenge)
 
     item = {
         "pk": "CHALLENGE",

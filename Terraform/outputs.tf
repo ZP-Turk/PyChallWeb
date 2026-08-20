@@ -35,3 +35,8 @@ output "student_client_id" {
   description = "Needed by the frontend to configure student signup/login"
   value       = aws_cognito_user_pool_client.student_client.id
 }
+
+output "frontend_bucket_name" {
+  description = "The S3 bucket where you should upload your Frontend/ files"
+  value       = aws_s3_bucket.frontend.id
+}
