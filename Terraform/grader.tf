@@ -89,7 +89,7 @@ resource "aws_iam_role_policy" "orchestrator" {
 
 data "archive_file" "orchestrator" {
   type        = "zip"
-  source_dir  = "${path.module}/../lambdas/grader/orchestrator"
+  source_dir  = "${path.module}/../Lambdas/Grader/Orchestrator"
   output_path = "${path.module}/build/orchestrator.zip"
 }
 

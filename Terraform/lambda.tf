@@ -4,19 +4,19 @@
 
 data "archive_file" "generator" {
   type        = "zip"
-  source_dir  = "${path.module}/../lambdas/generator"
+  source_dir  = "${path.module}/../Lambdas/Generator"
   output_path = "${path.module}/build/generator.zip"
 }
 
 data "archive_file" "review" {
   type        = "zip"
-  source_dir  = "${path.module}/../lambdas/review"
+  source_dir  = "${path.module}/../Lambdas/Review"
   output_path = "${path.module}/build/review.zip"
 }
 
 data "archive_file" "publisher" {
   type        = "zip"
-  source_dir  = "${path.module}/../lambdas/publisher"
+  source_dir  = "${path.module}/../Lambdas/Publisher"
   output_path = "${path.module}/build/publisher.zip"
 }
 
