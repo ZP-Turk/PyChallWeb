@@ -29,7 +29,7 @@ data "aws_iam_policy_document" "generator" {
   statement {
     sid       = "InvokeBedrockClaude"
     actions   = ["bedrock:InvokeModel"]
-    resources = ["arn:aws:bedrock:${data.aws_region.current.name}::foundation-model/${var.bedrock_model_id}"]
+    resources = ["*"]
   }
 
   statement {

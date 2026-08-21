@@ -41,26 +41,23 @@ DIFFICULTY_TIERS = [
     {
         "difficulty": "easy",
         "topics": (
-            "single-concept problems using variables, conditionals, basic loops, string "
-            "methods, or list indexing. One clear operation, no nested logic."
+            "absolute beginner basics: variable assignment, basic arithmetic (+, -, *, /), "
+            "simple string concatenation, or returning a fixed value. No loops or complex "
+            "logic yet."
         ),
     },
     {
         "difficulty": "medium",
         "topics": (
-            "problems combining 2-3 concepts: functions with multiple parameters, "
-            "dictionaries, nested loops, basic recursion, or simple algorithms like "
-            "searching/sorting a small list."
+            "introductory logic: if/else statements, simple loops (for i in range), "
+            "basic list operations (append, length), or basic string methods."
         ),
     },
     {
         "difficulty": "hard",
         "topics": (
-            "problems requiring a real algorithmic approach: multiple data structures "
-            "working together, recursion with a base case that isn't trivial, "
-            "efficiency tradeoffs (e.g. an O(n^2) approach that should be optimized), "
-            "or classic patterns like two-pointer, sliding window, or basic dynamic "
-            "programming."
+            "combining concepts: nested logic, dictionary usage, functions calling "
+            "functions, or simple algorithms like finding the largest number in a list."
         ),
     },
 ]
@@ -71,14 +68,14 @@ bedrock = boto3.client("bedrock-runtime")
 sns = boto3.client("sns") if ALERT_TOPIC_ARN else None
 
 SYSTEM_PROMPT = (
-    "You are generating a daily Python coding challenge for a class of career-transitioner "
-    "cybersecurity/cloud students who are intermediate Python learners. Output ONLY valid JSON, "
-    "no markdown fences, no commentary. The JSON object must have exactly these keys: "
-    "title (string), description (string, the problem statement), function_signature "
-    "(string, e.g. 'def two_sum(nums: list[int], target: int) -> list[int]:'), "
-    "test_cases (list of objects, each with 'input' (list of args) and 'expected' (the return value)), "
-    "difficulty (one of 'easy', 'medium', 'hard'). Include at least 5 test cases covering normal "
-    "cases and edge cases. Do not include a solution."
+    "You are generating a daily Python coding challenge for absolute beginners "
+    "(people who have never coded before). Keep instructions extremely simple. "
+    "Output ONLY valid JSON, no markdown fences, no commentary. The JSON object "
+    "must have exactly these keys: title (string), description (string, the problem "
+    "statement), function_signature (string, e.g. 'def add(a, b):'), "
+    "test_cases (list of objects, each with 'input' (list of args) and 'expected' "
+    "(the return value)), difficulty (one of 'easy', 'medium', 'hard'). "
+    "Include at least 5 test cases. Do not include a solution."
 )
 
 
@@ -243,12 +240,16 @@ def handler(event, context):
         **challenge,
     }
 
-    # Don't clobber a challenge that's already been reviewed/approved for this date
+    # Don't clobber a challenge that's already been approved/published for this date.
+    # Allow overwriting if it's new (pending_review) or if it was previously rejected.
     table.put_item(
         Item=item,
-        ConditionExpression="attribute_not_exists(sk) OR #s = :pending",
+        ConditionExpression="attribute_not_exists(sk) OR #s = :pending OR #s = :rejected",
         ExpressionAttributeNames={"#s": "status"},
-        ExpressionAttributeValues={":pending": "pending_review"},
+        ExpressionAttributeValues={
+            ":pending": "pending_review",
+            ":rejected": "rejected"
+        },
     )
 
     _alert(f"New challenge ready for review: '{challenge['title']}' (release {release_date}). Review by 1:30pm.")

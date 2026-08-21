@@ -45,15 +45,15 @@ window.AdminAuth = {
   requireToken() {
     const token = sessionStorage.getItem('adminIdToken');
     if (!token) {
-      window.location.href = 'admin-login.html';
+      window.location.href = 'Adminlogin.html';
       return null;
     }
     return token;
   },
- 
+
   logout() {
     sessionStorage.removeItem('adminIdToken');
-    window.location.href = 'admin-login.html';
+    window.location.href = 'Adminlogin.html';
   },
  
   async apiGet(baseUrl, path) {
@@ -85,15 +85,15 @@ window.AdminAuth = {
   requireToken() {
     const token = sessionStorage.getItem('adminIdToken');
     if (!token) {
-      window.location.href = 'admin-login.html';
+      window.location.href = 'Adminlogin.html';
       return null;
     }
     return token;
   },
- 
+
   logout() {
     sessionStorage.removeItem('adminIdToken');
-    window.location.href = 'admin-login.html';
+    window.location.href = 'Adminlogin.html';
   },
  
   async apiGet(baseUrl, path) {

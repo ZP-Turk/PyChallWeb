@@ -4,6 +4,12 @@
 resource "aws_apigatewayv2_api" "review" {
   name          = "python-challenge-site-review"
   protocol_type = "HTTP"
+
+  cors_configuration {
+    allow_origins = ["*"]
+    allow_methods = ["GET", "PATCH", "OPTIONS"]
+    allow_headers = ["authorization", "content-type"]
+  }
 }
 
 resource "aws_apigatewayv2_authorizer" "cognito" {

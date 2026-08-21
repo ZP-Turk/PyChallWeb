@@ -25,7 +25,7 @@ variable "course_length_days" {
 variable "bedrock_model_id" {
   description = "Bedrock model ID for the generator's daily challenge calls. Requires model access enabled for this model in the Bedrock console before first apply."
   type        = string
-  default     = "anthropic.claude-haiku-4-5-20251001-v1:0"
+  default     = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 }
 
 variable "alert_email" {

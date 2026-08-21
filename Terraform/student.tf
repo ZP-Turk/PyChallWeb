@@ -64,7 +64,7 @@ resource "aws_apigatewayv2_api" "submissions" {
 
   cors_configuration {
     allow_origins = ["*"] # tighten to your actual CloudFront domain once the frontend exists
-    allow_methods = ["POST", "OPTIONS"]
+    allow_methods = ["GET", "POST", "OPTIONS"]
     allow_headers = ["authorization", "content-type"]
   }
 }

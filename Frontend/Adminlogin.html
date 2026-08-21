@@ -26,8 +26,8 @@
 
   <form id="step-login" onsubmit="return handleLogin(event)">
     <div class="field">
-      <label class="field-label">Email</label>
-      <input class="field-input" type="email" id="login-email" required autocomplete="email">
+      <label class="field-label">Username</label>
+      <input class="field-input" type="text" id="login-email" required>
     </div>
     <div class="field">
       <label class="field-label">Password</label>
@@ -82,7 +82,7 @@ function handleLogin(event) {
     onSuccess: (result) => {
       setLoading('login-submit', false, 'ENTER');
       sessionStorage.setItem('adminIdToken', result.getIdToken().getJwtToken());
-      window.location.href = 'review.html';
+      window.location.href = 'Review.html';
     },
     onFailure: (err) => {
       setLoading('login-submit', false, 'ENTER');
