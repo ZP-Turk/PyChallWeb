@@ -67,6 +67,9 @@
       <input class="field-input" type="text" id="confirm-code" required inputmode="numeric" autocomplete="one-time-code">
     </div>
     <p class="field-error" id="confirm-error" style="display:none;"></p>
+    <div style="text-align:right; margin-bottom:15px;">
+      <button type="button" class="text-link" style="font-size:0.8em; background:none; border:none; cursor:pointer; padding:0; font-family:inherit; color:inherit;" onclick="resendCode()">RESEND CODE?</button>
+    </div>
     <button class="btn-terminal" type="submit" id="confirm-submit">CONFIRM</button>
   </form>
 
@@ -108,6 +111,20 @@ function setLoading(buttonId, loading, idleText) {
   const btn = document.getElementById(buttonId);
   btn.disabled = loading;
   btn.textContent = loading ? 'WORKING...' : idleText;
+}
+
+function resendCode() {
+  if (!pendingEmail) return;
+  const cognitoUser = new AmazonCognitoIdentity.CognitoUser({ Username: pendingEmail, Pool: userPool });
+  clearError('confirm-error');
+
+  cognitoUser.resendConfirmationCode((err, result) => {
+    if (err) {
+      showError('confirm-error', err.message || 'FAILED TO RESEND CODE');
+    } else {
+      showError('confirm-error', 'NEW CODE SENT TO ' + pendingEmail);
+    }
+  });
 }
 
 function handleSignup(event) {
@@ -183,7 +200,13 @@ function handleLogin(event) {
     },
     onFailure: (err) => {
       setLoading('login-submit', false, 'ENTER');
-      showError('login-error', err.message || 'LOGIN FAILED');
+      if (err.name === 'UserNotConfirmedException') {
+        pendingEmail = email;
+        showStep('confirm');
+        showError('confirm-error', 'ACCOUNT NOT VERIFIED. PLEASE ENTER THE CODE SENT TO YOUR EMAIL.');
+      } else {
+        showError('login-error', err.message || 'LOGIN FAILED');
+      }
     },
   });
 

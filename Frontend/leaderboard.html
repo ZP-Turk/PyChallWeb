@@ -18,7 +18,7 @@
 <div class="screen-wide">
 
 <div class="header" style="margin-top:20px;">
-<p class="eyebrow">// TODAY'S FASTEST</p>
+<p class="eyebrow">// OVERALL RANKINGS</p>
 <h1 class="display-title">LEADERBOARD</h1>
 <hr class="divider">
 </div>
@@ -28,12 +28,19 @@
 <div id="empty-state" class="card-empty" style="display:none;">
 <p style="font-size:32px; margin:0 0 12px;">▣</p>
 <p style="letter-spacing:3px; color:var(--color-primary-66); font-size:13px;">NO PASSING SUBMISSIONS YET</p>
-<p style="letter-spacing:2px; color:var(--color-primary-33); font-size:10px;">BE THE FIRST TO SOLVE TODAY'S CHALLENGE</p>
+<p style="letter-spacing:2px; color:var(--color-primary-33); font-size:10px;">SOLVE CHALLENGES TO CLIMB THE BOARD</p>
 </div>
 
-<div id="rankings"></div>
+<div id="rankings">
+    <div class="rank-row header-row" style="opacity: 0.5; font-size: 10px; letter-spacing: 2px; border-bottom: 1px solid var(--color-primary-33); margin-bottom: 10px; padding-bottom: 5px;">
+        <span class="rank-number">#</span>
+        <span class="rank-email">STUDENT</span>
+        <span class="rank-solved" style="flex: 1; text-align: center;">SOLVED</span>
+        <span class="rank-time" style="flex: 1; text-align: right;">TOTAL TIME</span>
+    </div>
+</div>
 
-<div class="footer-terminal">RANKED BY FASTEST PASSING RUNTIME</div>
+<div class="footer-terminal">RANKED BY MOST SOLVED, THEN FASTEST CUMULATIVE RUNTIME</div>
 
 </div>
 
@@ -60,7 +67,8 @@ row.className = 'rank-row';
 row.innerHTML = `
 <span class="rank-number">${i + 1}</span>
 <span class="rank-email">${entry.student_email || 'UNKNOWN'}</span>
-<span class="rank-time">${(entry.best_runtime_seconds * 1000).toFixed(2)}ms</span>
+<span class="rank-solved" style="flex: 1; text-align: center; color: var(--color-primary);">${entry.challenges_solved}</span>
+<span class="rank-time" style="flex: 1; text-align: right;">${(entry.total_runtime_seconds * 1000).toFixed(2)}ms</span>
 `;
 container.appendChild(row);
 });

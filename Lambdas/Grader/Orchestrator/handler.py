@@ -21,6 +21,7 @@ import re
 import time
 from datetime import datetime, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import boto3
 from boto3.dynamodb.conditions import Key
@@ -28,6 +29,7 @@ from boto3.dynamodb.conditions import Key
 TABLE_NAME = os.environ["CHALLENGES_TABLE"]
 EXECUTOR_FUNCTION_NAME = os.environ["EXECUTOR_FUNCTION_NAME"]
 FUNCTION_NAME_RE = re.compile(r"^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(")
+TZ = ZoneInfo("America/New_York")
 
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(TABLE_NAME)
@@ -134,19 +136,22 @@ def _handle_get_challenge():
 
 
 def _handle_get_leaderboard():
-    """Today's leaderboard, sorted fastest first. Only students who passed
-    every test case ever land here - see _update_leaderboard."""
-    today = datetime.now(timezone.utc).date().isoformat()
+    """Overall leaderboard, tracking total challenges solved and cumulative runtime.
+    Sorted by challenges solved DESC, then total runtime ASC."""
     resp = table.query(
-        KeyConditionExpression=Key("pk").eq(f"LEADERBOARD#{today}")
+        KeyConditionExpression=Key("pk").eq("LEADERBOARD#TOTAL")
     )
     entries = _decimal_to_native(resp.get("Items", []))
-    entries.sort(key=lambda e: e["best_runtime_seconds"])
+    # Sort by challenges_solved DESC, then total_runtime_seconds ASC
+    entries.sort(key=lambda e: (-e.get("challenges_solved", 0), e.get("total_runtime_seconds", 0)))
 
     return _response(200, {
-        "release_date": today,
         "leaderboard": [
-            {"student_email": e.get("student_email"), "best_runtime_seconds": e["best_runtime_seconds"]}
+            {
+                "student_email": e.get("student_email"),
+                "challenges_solved": e.get("challenges_solved", 0),
+                "total_runtime_seconds": e.get("total_runtime_seconds", 0)
+            }
             for e in entries
         ],
     })
@@ -156,7 +161,7 @@ def _handle_submit(student_id, student_email, code):
     if not code:
         return _response(400, {"error": "code is required"})
 
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = datetime.now(TZ).date().isoformat()
     challenge_resp = table.get_item(Key={"pk": "CHALLENGE", "sk": today})
     challenge = challenge_resp.get("Item")
 
@@ -224,21 +229,52 @@ def _handle_submit(student_id, student_email, code):
 
 def _update_leaderboard(release_date, student_id, student_email, total_runtime):
     """
-    Tracks each student's best (lowest) runtime for the day, but only once
-    they've passed every test case - an unfinished solution isn't 'efficient',
-    it's incomplete, so it shouldn't be able to top the board on speed alone.
+    Updates the student's aggregate score and checks if they improved their
+    time for the specific challenge.
     """
     new_time = Decimal(str(round(total_runtime, 6)))
+    now = datetime.now(timezone.utc).isoformat()
+
+    # 1. Update/Create the per-challenge record to see if this is a first-time solve
     try:
         table.update_item(
-            Key={"pk": f"LEADERBOARD#{release_date}", "sk": student_id},
+            Key={"pk": f"CHALLENGE_SOLVE#{release_date}", "sk": student_id},
             UpdateExpression="SET best_runtime_seconds = :new, student_email = :email, updated_at = :now",
-            ConditionExpression="attribute_not_exists(best_runtime_seconds) OR best_runtime_seconds > :new",
+            ConditionExpression="attribute_not_exists(best_runtime_seconds)",
             ExpressionAttributeValues={
                 ":new": new_time,
                 ":email": student_email,
-                ":now": datetime.now(timezone.utc).isoformat(),
+                ":now": now,
             },
         )
+        # If we get here, it's the FIRST time they've solved this challenge.
+        # Increment their total challenges_solved.
+        table.update_item(
+            Key={"pk": "LEADERBOARD#TOTAL", "sk": student_id},
+            UpdateExpression="ADD challenges_solved :one, total_runtime_seconds :new SET student_email = :email, updated_at = :now",
+            ExpressionAttributeValues={
+                ":one": Decimal("1"),
+                ":new": new_time,
+                ":email": student_email,
+                ":now": now,
+            }
+        )
     except dynamodb.meta.client.exceptions.ConditionalCheckFailedException:
-        pass  # existing best time was already better or equal - nothing to update
+        # They've solved it before. Check if this run is faster.
+        resp = table.get_item(Key={"pk": f"CHALLENGE_SOLVE#{release_date}", "sk": student_id})
+        old_best = resp.get("Item", {}).get("best_runtime_seconds", Decimal("999999"))
+
+        if new_time < old_best:
+            diff = old_best - new_time
+            # Update per-challenge best
+            table.update_item(
+                Key={"pk": f"CHALLENGE_SOLVE#{release_date}", "sk": student_id},
+                UpdateExpression="SET best_runtime_seconds = :new, updated_at = :now",
+                ExpressionAttributeValues={":new": new_time, ":now": now}
+            )
+            # Update total runtime (subtract the improvement)
+            table.update_item(
+                Key={"pk": "LEADERBOARD#TOTAL", "sk": student_id},
+                UpdateExpression="SET total_runtime_seconds = total_runtime_seconds - :diff, updated_at = :now",
+                ExpressionAttributeValues={":diff": diff, ":now": now}
+            )

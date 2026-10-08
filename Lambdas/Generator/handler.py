@@ -125,6 +125,12 @@ def _build_user_prompt(tier_info, avoid_titles):
     return (
         f"This is day {day_number} of {total_days} in a daily challenge series for students "
         f"learning Python. Today's difficulty tier is '{difficulty}': {topics} {lean} "
+        f"IMPORTANT: The challenge MUST be solvable within a restricted sandbox. "
+        f"The following are BLOCKED and will cause execution errors: "
+        f"1. Imports of: os, sys, subprocess, requests, socket, urllib, pathlib, shutil, threading, multiprocessing. "
+        f"2. Functions: eval, exec, open, input, help, dir, vars, globals, locals. "
+        f"3. Dunder attributes like __import__, __subclasses__, __globals__. "
+        f"Keep the challenge focused on algorithmic logic, data structures, and built-in types. "
         f"Generate one challenge for today, with the 'difficulty' field set to '{difficulty}'."
         f"{avoid_clause} Return only the JSON object."
     )

@@ -12,11 +12,13 @@ Env vars required:
 
 import os
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import boto3
 
 TABLE_NAME = os.environ["CHALLENGES_TABLE"]
 ALERT_TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN")
+TZ = ZoneInfo("America/New_York")
 
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(TABLE_NAME)
@@ -29,7 +31,7 @@ def _alert(message):
 
 
 def _extend_previous(today):
-    yesterday = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
+    yesterday = (datetime.now(TZ).date() - timedelta(days=1)).isoformat()
     resp = table.get_item(Key={"pk": "CHALLENGE", "sk": yesterday})
     prev = resp.get("Item")
 
@@ -50,7 +52,7 @@ def _extend_previous(today):
 
 
 def handler(event, context):
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = datetime.now(TZ).date().isoformat()
     resp = table.get_item(Key={"pk": "CHALLENGE", "sk": today})
     item = resp.get("Item")
 

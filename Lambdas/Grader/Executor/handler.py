@@ -29,7 +29,7 @@ import time
 ALLOWED_IMPORTS = {"math", "itertools", "functools", "collections", "re", "typing", "string"}
 
 BLOCKED_CALL_NAMES = {
-    "eval", "exec", "compile", "__import__", "open", "input", "breakpoint",
+    "eval", "exec", "compile", "__import__", "open", "breakpoint",
     "globals", "locals", "vars", "getattr", "setattr", "delattr", "exit",
     "quit", "help", "memoryview",
 }
@@ -38,7 +38,7 @@ SAFE_BUILTIN_NAMES = [
     "abs", "all", "any", "bool", "dict", "enumerate", "filter", "float",
     "int", "isinstance", "len", "list", "map", "max", "min", "pow", "print",
     "range", "repr", "reversed", "round", "set", "sorted", "str", "sum",
-    "tuple", "zip", "frozenset",
+    "tuple", "zip", "frozenset", "input",
     "TypeError", "ValueError", "IndexError", "KeyError", "StopIteration",
     "ZeroDivisionError", "AttributeError", "Exception", "ArithmeticError",
     "OverflowError", "RecursionError",
@@ -88,9 +88,25 @@ def _alarm_handler(signum, frame):
     raise _ExecutionTimeout("execution timed out")
 
 
-def _run_one_test(func, test_case, per_case_timeout_seconds):
+def _run_one_test(func, test_case, per_case_timeout_seconds, sandbox_globals):
     args = test_case["input"]
     expected = test_case["expected"]
+
+    # If the test case provides an 'input_stream', mock builtins.input
+    input_values = test_case.get("input_stream", [])
+    input_idx = 0
+
+    def mock_input(prompt=""):
+        nonlocal input_idx
+        if input_idx < len(input_values):
+            val = str(input_values[input_idx])
+            input_idx += 1
+            return val
+        return ""
+
+    # Swap input in the sandbox globals for this specific test
+    original_input = sandbox_globals["__builtins__"].get("input")
+    sandbox_globals["__builtins__"]["input"] = mock_input
 
     signal.signal(signal.SIGALRM, _alarm_handler)
     signal.setitimer(signal.ITIMER_REAL, per_case_timeout_seconds)
@@ -107,6 +123,11 @@ def _run_one_test(func, test_case, per_case_timeout_seconds):
         return {"passed": False, "actual": None, "elapsed_seconds": elapsed, "error": f"{type(e).__name__}: {e}"}
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
+        # Restore original input (even if it was None)
+        if original_input:
+            sandbox_globals["__builtins__"]["input"] = original_input
+        else:
+            sandbox_globals["__builtins__"].pop("input", None)
 
 
 def handler(event, context):
@@ -120,7 +141,7 @@ def handler(event, context):
     except SandboxViolation as e:
         return {"accepted": False, "rejection_reason": str(e), "results": []}
 
-    sandbox_globals = {"__builtins__": SAFE_BUILTINS}
+    sandbox_globals = {"__builtins__": SAFE_BUILTINS.copy()}
     stdout_capture = io.StringIO()
 
     try:
@@ -133,6 +154,6 @@ def handler(event, context):
     if not callable(func):
         return {"accepted": False, "rejection_reason": f"Function '{function_name}' not defined", "results": []}
 
-    results = [_run_one_test(func, tc, per_case_timeout) for tc in test_cases]
+    results = [_run_one_test(func, tc, per_case_timeout, sandbox_globals) for tc in test_cases]
 
     return {"accepted": True, "rejection_reason": None, "results": results}
